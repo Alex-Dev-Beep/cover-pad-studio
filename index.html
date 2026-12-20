@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171a19">
+  <meta name="description" content="Extiende carátulas cuadradas con bandas difuminadas desde tu navegador.">
+  <title>CoverPad Studio — Estudio de carátulas</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="CoverPad Studio, inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none"><rect x="6" y="3" width="20" height="26" rx="3" stroke="currentColor" stroke-width="2"/><rect x="9" y="8" width="14" height="16" rx="1.5" fill="currentColor"/><path d="M9 12h14M9 20h14" stroke="#1a2116" stroke-width="1.5" opacity=".6"/></svg>
+        </span>
+        <span>CoverPad <span class="brand-light">Studio</span></span>
+      </a>
+      <div class="header-actions">
+        <span class="local-pill"><span class="status-dot"></span> Procesamiento local</span>
+        <a class="code-link" href="cover_pad.py" download>
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-2-13-4 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Script Python
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="intro" aria-labelledby="page-title">
+      <div class="eyebrow"><span></span> ESTUDIO DE IMAGEN</div>
+      <h1 id="page-title">Extiende tus <em>carátulas.</em></h1>
+      <p>Convierte una portada cuadrada en un lienzo vertical con bordes difuminados. Todo ocurre en tu navegador.</p>
+    </section>
+
+    <div class="workspace">
+      <aside class="controls" aria-label="Controles del editor">
+        <section class="control-section">
+          <div class="section-heading"><span class="step">01</span><h2>Imagen</h2></div>
+          <div class="drop-zone" id="drop-zone">
+            <span class="upload-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <strong>Arrastra tus imágenes aquí</strong>
+            <span>JPG, PNG, WebP o BMP · 1:1</span>
+            <button class="small-button" id="choose-files" type="button">Elegir archivos</button>
+          </div>
+          <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" multiple hidden>
+          <input id="folder-input" type="file" webkitdirectory multiple hidden>
+          <div class="input-actions">
+            <button class="text-button" id="choose-folder" type="button">Elegir carpeta</button>
+            <button class="text-button" id="demo-button" type="button">Usar ejemplo</button>
+          </div>
+          <div id="file-list" class="file-list" hidden></div>
+        </section>
+
+        <section class="control-section">
+          <div class="section-heading"><span class="step">02</span><h2>Difuminado</h2></div>
+          <div class="setting">
+            <label for="blur">Radio de desenfoque <output id="blur-value" for="blur">65</output></label>
+            <input id="blur" type="range" min="0" max="256" step="1" value="65">
+          </div>
+          <div class="setting">
+            <label for="band">Franja de muestreo <output id="band-value" for="band">36 px</output></label>
+            <input id="band" type="range" min="1" max="1078" step="1" value="36">
+          </div>
+          <div class="setting">
+            <label for="blend">Transición en la unión <output id="blend-value" for="blend">48 px</output></label>
+            <input id="blend" type="range" min="2" max="178" step="1" value="48">
+          </div>
+          <div class="setting">
+            <label for="darken">Oscurecimiento <output id="darken-value" for="darken">0 %</output></label>
+            <input id="darken" type="range" min="0" max="100" step="1" value="0">
+          </div>
+          <div class="setting">
+            <label for="desaturate">Desaturación <output id="desaturate-value" for="desaturate">0 %</output></label>
+            <input id="desaturate" type="range" min="0" max="100" step="1" value="0">
+          </div>
+          <button id="reset" class="text-button reset-button" type="button">Restablecer ajustes</button>
+        </section>
+
+        <section class="control-section export-section">
+          <div class="section-heading"><span class="step">03</span><h2>Exportación</h2></div>
+          <div class="format-row">
+            <label for="format">Formato</label>
+            <select id="format"><option value="png">PNG · sin pérdida</option><option value="jpg">JPG · alta calidad</option></select>
+          </div>
+          <div class="setting" id="quality-setting" hidden>
+            <label for="quality">Calidad JPG <output id="quality-value" for="quality">95 %</output></label>
+            <input id="quality" type="range" min="1" max="100" value="95">
+          </div>
+          <button id="download" class="primary-button" type="button" disabled>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span id="download-label">Descargar PNG</span>
+          </button>
+          <button id="download-all" class="secondary-button" type="button" hidden>Descargar lote en ZIP</button>
+          <p class="fine-print">La imagen central se conserva sin recortes. JPG utiliza compresión con pérdida.</p>
+        </section>
+      </aside>
+
+      <section class="preview-panel" aria-labelledby="preview-title">
+        <div class="preview-header">
+          <div><div class="panel-kicker">LIENZO</div><h2 id="preview-title">Vista previa</h2></div>
+          <div class="view-toggle" role="group" aria-label="Modo de vista previa">
+            <button id="view-original" type="button" aria-pressed="false">Original</button>
+            <button id="view-extended" type="button" aria-pressed="true">Extendida</button>
+          </div>
+        </div>
+        <div class="preview-stage" id="preview-stage">
+          <div class="stage-label"><span class="status-dot"></span> <span id="preview-status">Preparando</span></div>
+          <div class="canvas-wrap">
+            <canvas id="preview" width="1078" height="1434" aria-label="Vista previa de la carátula"></canvas>
+          </div>
+          <div class="dimension-label" id="dimensions">1078 × 1434 px</div>
+        </div>
+        <div class="preview-footer">
+          <div><span class="footer-label">ARCHIVO ACTUAL</span><strong id="current-name">Ejemplo · Solsticio</strong></div>
+          <span class="ratio-badge" id="ratio">3:4 aprox.</span>
+        </div>
+        <p id="message" class="message" role="status" aria-live="polite" hidden></p>
+      </section>
+    </div>
+    <footer class="site-footer"><span>CoverPad Studio</span><span>Sin cuentas · Sin subidas · Sin servicios externos</span></footer>
+  </main>
+</body>
+</html>
