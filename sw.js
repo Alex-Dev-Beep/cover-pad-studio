@@ -1,5 +1,5 @@
 /* Caché local de los archivos de la aplicación. Incrementar la versión al publicar cambios. */
-const CACHE = "coverpad-studio-v1-" + self.registration.scope;
+const CACHE = "coverpad-studio-v2-" + self.registration.scope;
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./mark.svg", "./cover_pad.py"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()));

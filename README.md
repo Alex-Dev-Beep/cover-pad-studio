@@ -1,10 +1,12 @@
 # CoverPad Studio
 
-Editor local de carátulas cuadradas. Genera un lienzo de 1078 × 1434 px con la carátula de 1078 × 1078 en el centro y bandas difuminadas de 178 px. Incluye el script independiente `cover_pad.py`.
+Editor local de carátulas cuadradas. Genera un lienzo de 1078 × 1434 px con la carátula de 1078 × 1078 y 356 px de bandas difuminadas. Incluye el script independiente `cover_pad.py`.
 
 ## Usar la web
 
-Abre `index.html` en un navegador moderno o visita la publicación de GitHub Pages. Selecciona archivos, una carpeta o arrástralos al área de carga. Ajusta el desenfoque, la franja de muestreo, la transición, el oscurecimiento y la desaturación. Elige PNG o JPG y descarga la imagen o un ZIP del lote.
+Abre `index.html` en un navegador moderno o visita la publicación de GitHub Pages. Selecciona archivos, una carpeta o arrástralos al área de carga. Elige la posición de la portada, ajusta el desenfoque, la franja de muestreo, la transición, el oscurecimiento y la desaturación. Elige PNG o JPG y descarga la imagen o un ZIP del lote.
+
+La posición **Arriba** añade 356 px abajo. **Centro** añade 178 px a cada lado. **Abajo** añade 356 px arriba. La carátula conserva sus 1078 × 1078 px en las tres posiciones.
 
 Las imágenes se procesan en el navegador y no se suben. La web no utiliza bibliotecas externas. Tras la primera visita por HTTPS, el navegador puede guardar la aplicación para usarla sin conexión. También puedes descargar el repositorio y abrir `index.html` directamente. La selección de carpetas depende del navegador.
 
@@ -20,9 +22,10 @@ Requiere Python 3.10+, Pillow y NumPy instalados.
 python cover_pad.py input.jpg -o output.png
 python cover_pad.py --input caratulas --output resultados --format jpg --quality 98
 python cover_pad.py input.png -o output.png --blur 65 --band 36 --darken 0.08 --desaturate 0.05
+python cover_pad.py input.jpg -o output.png --position bottom
 ```
 
-Ejecuta `python cover_pad.py --help` para consultar las opciones. El script conserva el ICC original cuando el formato lo admite. Un CMYK con ICC se convierte a sRGB al exportar a PNG.
+Usa `--position top`, `center` o `bottom`. Por defecto se usa `center`. Ejecuta `python cover_pad.py --help` para consultar las opciones. El script conserva el ICC original cuando el formato lo admite. Un CMYK con ICC se convierte a sRGB al exportar a PNG.
 
 ## Publicar con GitHub Pages
 

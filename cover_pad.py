@@ -6,6 +6,7 @@ Requiere Python 3.10+, Pillow y numpy.
     python cover_pad.py input.jpg -o output.png
     python cover_pad.py --input caratulas --output resultados --format jpg
     python cover_pad.py input.png -o output.png --darken 0.08 --desaturate 0.05
+    python cover_pad.py input.jpg -o output.png --position bottom
 
 Los valores de oscurecimiento y desaturación van de 0 a 1. Los ajustes
 afectan únicamente a las bandas añadidas. Los archivos existentes se protegen
@@ -22,6 +23,7 @@ import tempfile
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 from PIL import Image, ImageCms, ImageEnhance, ImageFilter, ImageOps
@@ -32,6 +34,7 @@ PAD = 178
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
 Profile = ImageCms.ImageCmsProfile
 ProfilePair = tuple[Profile, Profile]
+Position = Literal["top", "center", "bottom"]
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,7 @@ class Settings:
     desaturate: float
     quality: int
     overwrite: bool
+    position: Position = "center"
 
 
 def warn(message: str) -> None:
@@ -154,9 +158,9 @@ def reflected_blur(image: Image.Image, radius: float) -> Image.Image:
     return blurred.crop((pad, pad, pad + image.width, pad + image.height))
 
 
-def make_band(edge: Image.Image, settings: Settings) -> Image.Image:
+def make_band(edge: Image.Image, settings: Settings, height: int) -> Image.Image:
     """La primera fila de edge toca la carátula. El resultado mantiene ese orden."""
-    stretched = edge.resize((SIDE, PAD), Image.Resampling.BICUBIC)
+    stretched = edge.resize((SIDE, height), Image.Resampling.BICUBIC)
     stretched.paste(edge.crop((0, 0, SIDE, 1)), (0, 0))
     blurred = reflected_blur(stretched, settings.blur)
     if settings.darken:
@@ -165,7 +169,7 @@ def make_band(edge: Image.Image, settings: Settings) -> Image.Image:
         blurred = ImageEnhance.Color(blurred).enhance(1 - settings.desaturate)
 
     # Smoothstep: peso cero para el fondo justo en la unión y uno al final.
-    distance = np.arange(PAD, dtype=np.float32)
+    distance = np.arange(height, dtype=np.float32)
     t = np.clip(distance / (settings.blend - 1), 0, 1)
     weight = (t * t * (3 - 2 * t))[:, None, None]
     near = np.asarray(stretched, dtype=np.float32)
@@ -185,15 +189,19 @@ def build_canvas(
     cover: Image.Image, settings: Settings, profiles: ProfilePair | None
 ) -> Image.Image:
     preview = rgb_preview(cover, profiles)
-    top = preview.crop((0, 0, SIDE, settings.band))
-    bottom = preview.crop((0, SIDE - settings.band, SIDE, SIDE))
-    bottom = bottom.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-    top = make_band(top, settings).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-    bottom = make_band(bottom, settings)
+    top_pad = {"top": 0, "center": PAD, "bottom": 2 * PAD}[settings.position]
+    bottom_pad = 2 * PAD - top_pad
     canvas = Image.new(cover.mode, (SIDE, SIDE + 2 * PAD))
-    canvas.paste(band_to_mode(top, cover.mode, profiles), (0, 0))
-    canvas.paste(cover, (0, PAD))  # Sin máscara: copia íntegra, incluido el canal alfa.
-    canvas.paste(band_to_mode(bottom, cover.mode, profiles), (0, PAD + SIDE))
+    if top_pad:
+        top = preview.crop((0, 0, SIDE, settings.band))
+        top = make_band(top, settings, top_pad).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        canvas.paste(band_to_mode(top, cover.mode, profiles), (0, 0))
+    canvas.paste(cover, (0, top_pad))  # Sin máscara: copia íntegra, incluido el canal alfa.
+    if bottom_pad:
+        bottom = preview.crop((0, SIDE - settings.band, SIDE, SIDE))
+        bottom = bottom.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        bottom = make_band(bottom, settings, bottom_pad)
+        canvas.paste(band_to_mode(bottom, cover.mode, profiles), (0, top_pad + SIDE))
     return canvas
 
 
@@ -245,6 +253,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--input", type=Path, help="alternativa al argumento posicional")
     parser.add_argument("-o", "--output", type=Path, help="archivo de salida o carpeta para lotes")
     parser.add_argument("--format", choices=("png", "jpg"), help="formato de salida; por defecto PNG")
+    parser.add_argument("--position", choices=("top", "center", "bottom"), default="center",
+                        help="posición de la portada. top amplía abajo, bottom amplía arriba (center)")
     parser.add_argument("--blur", type=float, default=65.0, help="radio de desenfoque, 0–256 (65)")
     parser.add_argument("--band", type=int, default=36, help="filas de muestra del borde, 1–1078 (36)")
     parser.add_argument("--blend", type=int, default=48, help="filas de transición, 2–178 (48)")
@@ -275,7 +285,7 @@ def main() -> int:
     source = (args.source or args.input).expanduser()
     output = args.output.expanduser() if args.output else None
     settings = Settings(args.blur, args.band, args.blend, args.darken, args.desaturate,
-                        args.quality, args.overwrite)
+                        args.quality, args.overwrite, args.position)
 
     if source.is_dir():
         fmt = args.format or "png"

@@ -8,6 +8,7 @@ const settingIds = ["blur", "band", "blend", "darken", "desaturate", "quality"];
 const defaults = { blur: 65, band: 36, blend: 48, darken: 0, desaturate: 0, quality: 95 };
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+const position = () => document.querySelector('input[name="position"]:checked').value;
 class Cancelled extends Error {}
 
 let items = [{ name: "Ejemplo · Solsticio", demo: true }];
@@ -27,7 +28,7 @@ function settings() {
   return {
     blur: +$("blur").value, band: +$("band").value, blend: +$("blend").value,
     darken: +$("darken").value / 100, desaturate: +$("desaturate").value / 100,
-    quality: +$("quality").value / 100
+    quality: +$("quality").value / 100, position: position()
   };
 }
 
@@ -44,6 +45,12 @@ function updateLabels() {
   const jpg = $("format").value === "jpg";
   $("quality-setting").hidden = !jpg;
   $("download-label").textContent = "Descargar " + (jpg ? "JPG" : "PNG");
+  const hints = {
+    top: "356 px abajo. La portada queda arriba.",
+    center: "178 px arriba y 178 px abajo.",
+    bottom: "356 px arriba. La portada queda abajo."
+  };
+  $("position-hint").textContent = hints[position()];
 }
 
 function message(text = "", error = false) {
@@ -350,8 +357,9 @@ function boxRadii(sigma) {
 async function boxPass(src, radius, horizontal, check) {
   if (!radius) return src;
   const dst = new Float32Array(src.length);
-  const length = horizontal ? SIDE : PAD;
-  const lines = horizontal ? PAD : SIDE;
+  const height = src.length / (SIDE * 3);
+  const length = horizontal ? SIDE : height;
+  const lines = horizontal ? height : SIDE;
   const stride = horizontal ? 3 : SIDE * 3;
   const divisor = 2 * radius + 1;
   for (let line = 0; line < lines; line++) {
@@ -373,11 +381,11 @@ async function boxPass(src, radius, horizontal, check) {
   return dst;
 }
 
-async function makeBand(pixels, top, cfg, matte, check) {
-  const near = new Float32Array(SIDE * PAD * 3);
+async function makeBand(pixels, top, cfg, matte, check, height) {
+  const near = new Float32Array(SIDE * height * 3);
   const data = pixels.data;
-  for (let y = 0; y < PAD; y++) {
-    const pos = y === 0 ? 0 : clamp((y + .5) * cfg.band / PAD - .5, 0, cfg.band - 1);
+  for (let y = 0; y < height; y++) {
+    const pos = y === 0 ? 0 : clamp((y + .5) * cfg.band / height - .5, 0, cfg.band - 1);
     const lo = Math.floor(pos), hi = Math.min(cfg.band - 1, lo + 1), f = pos - lo;
     const row1 = top ? lo : SIDE - 1 - lo;
     const row2 = top ? hi : SIDE - 1 - hi;
@@ -398,8 +406,8 @@ async function makeBand(pixels, top, cfg, matte, check) {
       blurred = await boxPass(blurred, radius, false, check);
     }
   }
-  const band = new Uint8ClampedArray(SIDE * PAD * 4);
-  for (let y = 0; y < PAD; y++) {
+  const band = new Uint8ClampedArray(SIDE * height * 4);
+  for (let y = 0; y < height; y++) {
     const t = clamp(y / (cfg.blend - 1), 0, 1);
     const weight = t * t * (3 - 2 * t);
     for (let x = 0; x < SIDE; x++) {
@@ -417,15 +425,19 @@ async function makeBand(pixels, top, cfg, matte, check) {
 
 async function extend(pixels, cfg, check = () => {}) {
   const matte = matteColor(pixels);
-  const top = await makeBand(pixels, true, cfg, matte, check);
-  const bottom = await makeBand(pixels, false, cfg, matte, check);
+  const topPad = cfg.position === "top" ? 0 : cfg.position === "bottom" ? 2 * PAD : PAD;
+  const bottomPad = 2 * PAD - topPad;
+  const top = topPad ? await makeBand(pixels, true, cfg, matte, check, topPad) : null;
+  const bottom = bottomPad ? await makeBand(pixels, false, cfg, matte, check, bottomPad) : null;
   check();
   const out = new ImageData(SIDE, SIDE + 2 * PAD);
   const row = SIDE * 4;
-  out.data.set(pixels.data, PAD * row);
-  for (let y = 0; y < PAD; y++) {
-    out.data.set(top.subarray(y * row, (y + 1) * row), (PAD - 1 - y) * row);
-    out.data.set(bottom.subarray(y * row, (y + 1) * row), (PAD + SIDE + y) * row);
+  out.data.set(pixels.data, topPad * row);
+  for (let y = 0; y < topPad; y++) {
+    out.data.set(top.subarray(y * row, (y + 1) * row), (topPad - 1 - y) * row);
+  }
+  for (let y = 0; y < bottomPad; y++) {
+    out.data.set(bottom.subarray(y * row, (y + 1) * row), (topPad + SIDE + y) * row);
   }
   return out;
 }
@@ -699,9 +711,13 @@ for (const id of settingIds) {
     if (id !== "quality") scheduleRender();
   });
 }
+document.querySelectorAll('input[name="position"]').forEach((el) => {
+  el.addEventListener("change", () => { updateLabels(); scheduleRender(); });
+});
 $("format").addEventListener("change", updateLabels);
 $("reset").addEventListener("click", () => {
   for (const id of settingIds) $(id).value = defaults[id];
+  document.querySelector('input[name="position"][value="center"]').checked = true;
   updateLabels(); scheduleRender();
 });
 $("choose-files").addEventListener("click", () => $("file-input").click());
